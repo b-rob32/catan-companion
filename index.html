@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catan Companion — Dice &amp; Scoreboard</title>
+  <meta name="description" content="Tablet-friendly Catan dice roller, roll stats tracker, and victory point scoreboard with Base Game, Cities & Knights, Harbormaster, and Old Boot support." />
+  <meta name="theme-color" content="#181c24" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Catan Companion" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f5f3ee;
+      --card: #ffffff;
+      --border: #dfdbd2;
+      --foreground: #1b1917;
+      --muted-foreground: #6b655c;
+      --primary: #d15b33;
+      --primary-foreground: #ffffff;
+      --secondary: #ece8df;
+      --success: #248a53;
+      --warning: #c97a10;
+      --error: #c93b32;
+      --chart-1: #d15b33;
+      --chart-2: #2f6fdb;
+      --chart-3: #c98a12;
+      --chart-4: #6d5bd0;
+      --chart-5: #178f8a;
+      --chart-6: #2d8a4e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111318;
+        --card: #1a1e26;
+        --border: #2c3340;
+        --foreground: #f2f4f8;
+        --muted-foreground: #9ba3b4;
+        --primary: #ea6e3e;
+        --primary-foreground: #111318;
+        --secondary: #252b36;
+        --success: #34b872;
+        --warning: #eab308;
+        --error: #ef5350;
+        --chart-1: #ea6e3e;
+        --chart-2: #5b93f0;
+        --chart-3: #eab308;
+        --chart-4: #9a86f2;
+        --chart-5: #2ec4b6;
+        --chart-6: #42b86d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes scoreBump {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    @keyframes diceTumbleA {
+      0%   { transform: rotate(0deg) scale(1); }
+      20%  { transform: rotate(-22deg) scale(1.08) translateY(-4px); }
+      45%  { transform: rotate(19deg) scale(0.96) translateY(2px); }
+      70%  { transform: rotate(-11deg) scale(1.05) translateY(-2px); }
+      100% { transform: rotate(0deg) scale(1) translateY(0); }
+    }
+    @keyframes diceTumbleB {
+      0%   { transform: rotate(0deg) scale(1); }
+      20%  { transform: rotate(24deg) scale(1.06) translateY(-3px); }
+      45%  { transform: rotate(-18deg) scale(0.95) translateY(2px); }
+      70%  { transform: rotate(12deg) scale(1.04) translateY(-2px); }
+      100% { transform: rotate(0deg) scale(1) translateY(0); }
+    }
+    @keyframes diceTumbleC {
+      0%   { transform: rotate(0deg) scale(1); }
+      25%  { transform: rotate(18deg) scale(1.07) translateY(-4px); }
+      55%  { transform: rotate(-14deg) scale(0.96) translateY(2px); }
+      80%  { transform: rotate(7deg) scale(1.03); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(120px) rotate(420deg); opacity: 0; }
+    }
+    @keyframes pulseBorder {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+
+    .animate-pop { animation: popIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .animate-bump { animation: scoreBump 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .dice-roll-a { animation: diceTumbleA 520ms cubic-bezier(0.22, 0.8, 0.28, 1); }
+    .dice-roll-b { animation: diceTumbleB 540ms cubic-bezier(0.22, 0.8, 0.28, 1); }
+    .dice-roll-c { animation: diceTumbleC 560ms cubic-bezier(0.22, 0.8, 0.28, 1); }
+    .pulse-soft { animation: pulseBorder 1.8s ease-in-out infinite; }
+
+    .confetti-dot {
+      position: absolute;
+      top: 0;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      animation: confettiFall 1.9s ease-out infinite;
+      pointer-events: none;
+    }
+
+    button:active:not(:disabled) { transform: scale(0.97); }
+
+    .die-face {
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .thin-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div id="app" class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 shrink-0 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center shadow-sm">
+          <svg viewBox="0 0 36 36" class="w-7 h-7" fill="none" aria-hidden="true">
+            <polygon points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5" fill="var(--primary)" fill-opacity="0.16" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 10L24 15V24H12V15L18 10Z" fill="var(--primary)" />
+            <rect x="16" y="18.5" width="4" height="5.5" rx="0.5" fill="var(--background)"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate">Catan Companion</h1>
+          <p class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5 flex-wrap">
+            <span id="scenarioBadge" class="font-medium text-[var(--foreground)]">Base Game</span>
+            <span>•</span>
+            <span>Target: <strong id="targetLabel" class="text-[var(--foreground)] tabular-nums">10 VP</strong></span>
+            <span>•</span>
+            <span id="playerCountLabel">4 players</span>
+            <span>•</span>
+            <span id="modeBadge" class="inline-flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-[var(--success)]"></span>
+              Full View
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="btnUndo" type="button" title="Undo last action (Ctrl/Cmd+Z)" disabled
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-40 disabled:cursor-not-allowed transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          <span class="hidden sm:inline">Undo</span>
+        </button>
+
+        <button id="btnToggleSecret" type="button" title="Toggle Secret VP Card Visibility"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+          <span id="secretIcon"></span>
+          <span id="secretLabel" class="hidden sm:inline">Hide Secret VP</span>
+        </button>
+
+        <button id="btnWakeLock" type="button" title="Keep tablet screen awake"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+          <svg id="wakeLockIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <span id="wakeLockLabel" class="hidden sm:inline">Screen On</span>
+          <span id="wakeLockDot" class="w-1.5 h-1.5 rounded-full bg-[var(--muted-foreground)]"></span>
+        </button>
+
+        <button id="btnHistory" type="button" title="Activity Log"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span class="hidden sm:inline">Log</span>
+          <span id="historyCount" class="px-1.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] text-xs tabular-nums leading-none">0</span>
+        </button>
+
+        <button id="btnInstallPWA" type="button" title="Install Catan Companion as an app"
+          class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Install</span>
+        </button>
+
+        <button id="btnSettings" type="button" title="Expansion, scenario &amp; player setup"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Setup</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- View Tabs -->
+    <nav class="flex items-center justify-between gap-2 flex-wrap" aria-label="Workspace views">
+      <div class="inline-flex p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-medium overflow-x-auto max-w-full">
+        <button type="button" data-tab="all" class="tab-btn px-3 py-1.5 rounded-lg transition whitespace-nowrap">Overview</button>
+        <button type="button" data-tab="dice" class="tab-btn px-3 py-1.5 rounded-lg transition whitespace-nowrap">Dice &amp; Stats</button>
+        <button type="button" data-tab="scores" class="tab-btn px-3 py-1.5 rounded-lg transition whitespace-nowrap">Scoreboard</button>
+      </div>
+
+      <!-- Turn Indicator -->
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)] hidden sm:inline">Turn:</span>
+        <select id="turnSelect" aria-label="Current turn player"
+          class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-medium max-w-[140px]">
+        </select>
+        <button id="btnNextTurn" type="button" title="Advance to next player"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+          Next
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Winner Banner -->
+    <div id="winnerBanner" class="hidden relative overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 animate-pop">
+      <div id="confettiLayer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center bg-[var(--success)] text-[var(--primary-foreground)] shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v2H3v-2zm0-11 4.5 4L12 5l4.5 6L21 7l-1.5 9h-15L3 7z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Victory Reached</p>
+            <h2 id="winnerText" class="text-lg sm:text-xl font-bold">— wins with 10 VP!</h2>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnRevealFromBanner" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 transition">
+            Reveal All VP
+          </button>
+          <button id="btnRematch" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+            New Game
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barbarian Attack Banner (Cities & Knights) -->
+    <div id="barbarianAlert" class="hidden rounded-2xl bg-[var(--card)] border border-[var(--error)] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 pulse-soft">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-[var(--error)] text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 16l2-8h12l2 8"/><path d="M12 4v4"/><path d="M9 6h6"/></svg>
+        </span>
+        <div>
+          <div class="text-sm font-bold text-[var(--error)]">Barbarians Attack!</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Compare active knights vs. total cities. Award Defender of Catan (+1 VP) or pillage weakest city.</div>
+        </div>
+      </div>
+      <button id="btnResolveBarbarians" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--error)] text-white hover:opacity-90 transition">
+        Reset Track (0/7)
+      </button>
+    </div>
+
+    <!-- DICE & STATS SECTION -->
+    <section id="diceSection" class="space-y-3" aria-label="Dice roller and statistics">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- Virtual Roller + Last 5 -->
+        <div class="lg:col-span-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Virtual Dice Roller</h2>
+              <p id="lastRollMeta" class="text-xs text-[var(--muted-foreground)]">Tap dice or Roll to throw</p>
+            </div>
+            <button id="btnUndoRoll" type="button" disabled
+              class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition">
+              Undo Roll
+            </button>
+          </div>
+
+          <!-- Dice Visual Stage -->
+          <div id="diceStage" role="button" tabindex="0" aria-label="Roll virtual dice"
+            class="rounded-xl bg-[var(--background)] border border-[var(--border)] py-5 px-3 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-[var(--primary)] transition select-none">
+            <div class="flex items-center justify-center gap-3 sm:gap-4">
+              <div id="die1El" class="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl die-face flex items-center justify-center"></div>
+              <div id="die2El" class="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl die-face flex items-center justify-center"></div>
+              <div id="eventDieEl" class="hidden w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl die-face flex flex-col items-center justify-center gap-0.5 text-center p-1"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="rollSumDisplay" class="text-3xl font-extrabold tabular-nums tracking-tight leading-none">—</span>
+              <span id="rollSumTag" class="hidden px-2 py-0.5 rounded-full text-xs font-semibold"></span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btnRollDice" type="button"
+              class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>
+              Roll Dice
+            </button>
+          </div>
+
+          <!-- Last 5 Rolls -->
+          <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[var(--muted-foreground)]">Last 5 Rolls</span>
+              <span id="totalRollsBadge" class="text-[var(--muted-foreground)] tabular-nums">0 total</span>
+            </div>
+            <div id="last5List" class="grid grid-cols-5 gap-1.5 min-h-[46px]"></div>
+          </div>
+        </div>
+
+        <!-- Physical Quick-Log + Barbarian Track + Stats -->
+        <div class="lg:col-span-7 flex flex-col gap-3">
+          <!-- Physical Dice Quick Log -->
+          <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h2 class="text-sm font-bold">Log Physical Roll</h2>
+              <span class="text-xs text-[var(--muted-foreground)]">Tap the rolled total to track stats</span>
+            </div>
+
+            <!-- Optional C&K Event Die selector for physical rolls -->
+            <div id="physicalEventWrap" class="hidden flex items-center gap-1.5 flex-wrap text-xs">
+              <span class="text-[var(--muted-foreground)] mr-1">Event die:</span>
+              <button type="button" data-ev="barbarian" class="ev-pick-btn px-2 py-1 rounded-lg border transition">Barbarian</button>
+              <button type="button" data-ev="trade" class="ev-pick-btn px-2 py-1 rounded-lg border transition">Trade</button>
+              <button type="button" data-ev="politics" class="ev-pick-btn px-2 py-1 rounded-lg border transition">Politics</button>
+              <button type="button" data-ev="science" class="ev-pick-btn px-2 py-1 rounded-lg border transition">Science</button>
+            </div>
+
+            <div id="diceKeypad" class="grid grid-cols-6 sm:grid-cols-11 gap-1.5"></div>
+          </div>
+
+          <!-- C&K Barbarian Track (only visible in C&K) -->
+          <div id="barbarianPanel" class="hidden rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1.5 flex-1 min-w-[200px]">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold">Barbarian Ship Track</span>
+                <span id="barbarianCountLabel" class="font-semibold tabular-nums">0 / 7</span>
+              </div>
+              <div id="barbarianSteps" class="grid grid-cols-7 gap-1"></div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btnBarbDec" type="button" class="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-bold text-sm transition">−</button>
+              <button id="btnBarbInc" type="button" class="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-bold text-sm transition">+</button>
+            </div>
+          </div>
+
+          <!-- Roll Distribution Chart -->
+          <div id="diceStatsCard" class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3.5 sm:p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">Roll Distribution</h2>
+                <p id="statsSummary" class="text-xs text-[var(--muted-foreground)]">Actual rolls vs. expected 2d6 odds</p>
+              </div>
+              <button id="btnResetDice" type="button" class="px-2.5 py-1 rounded-lg text-xs text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+                Clear Rolls
+              </button>
+            </div>
+            <div id="statsChart" class="w-full pt-2"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-1)]"></span>Actual</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-[var(--foreground)] opacity-60"></span>Expected</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--error)]"></span>7 (Robber)</span>
+              </div>
+              <span id="sevenStat" class="tabular-nums">7s: 0 (0%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCOREBOARD SECTION -->
+    <section id="scoreSection" class="space-y-3" aria-label="Scoreboard">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm font-bold">Victory Points &amp; Counters</h2>
+        <button id="btnSort" type="button" title="Toggle leaderboard sort"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>
+          <span id="sortLabel">By Rank</span>
+        </button>
+      </div>
+
+      <!-- Exclusive Trophies Bar -->
+      <div id="trophiesBar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" aria-label="Special Victory Point Trophies"></div>
+
+      <!-- Player Scorecards Grid -->
+      <main id="playersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4" aria-label="Players"></main>
+
+      <!-- VP Legend -->
+      <footer class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[var(--muted-foreground)] border-t border-[var(--border)]">
+        <div id="vpLegend" class="flex flex-wrap items-center gap-x-3 gap-y-1"></div>
+        <span class="text-xs">Auto-saved locally</span>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Setup & Expansions Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="w-full max-w-xl rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-xl overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+        <h2 class="text-sm font-bold">Game Setup, Expansions &amp; Players</h2>
+        <button id="btnCloseSettings" type="button" class="p-1.5 rounded-lg hover:bg-[var(--secondary)] transition" aria-label="Close setup">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-5 overflow-y-auto thin-scroll">
+        <!-- Scenario / Expansion Preset -->
+        <div class="space-y-2">
+          <label class="text-xs font-semibold block">Expansion / Scenario Preset</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" data-scenario="base" class="scenario-btn text-left p-2.5 rounded-xl border transition">
+              <div class="text-xs font-bold">Base Game</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">10 VP • Road &amp; Army</div>
+            </button>
+            <button type="button" data-scenario="ck" class="scenario-btn text-left p-2.5 rounded-xl border transition">
+              <div class="text-xs font-bold">Cities &amp; Knights</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">13 VP • Event die &amp; Metropolises</div>
+            </button>
+            <button type="button" data-scenario="tb_harbor" class="scenario-btn text-left p-2.5 rounded-xl border transition">
+              <div class="text-xs font-bold">Harbormaster</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">11 VP • T&amp;B Port Trophy</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Modular Toggles -->
+        <div class="space-y-2.5 pt-3 border-t border-[var(--border)]">
+          <div class="text-xs font-semibold">Rule Modules</div>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium">Cities &amp; Knights Rules</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Event die, Barbarian track, 3 Metropolises, Merchant, Defenders of Catan (replaces Largest Army).</div>
+            </div>
+            <input id="chkCK" type="checkbox" class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium">Harbormaster (+2 VP)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Tracks Harbor Points per player; auto-transfers at 3+ beating current holder.</div>
+            </div>
+            <input id="chkHarbor" type="checkbox" class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium">Old Boot (Fishermen of Catan)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Holder needs +1 extra VP to win (does not subtract VP). Pass to any player with equal or more public VP.</div>
+            </div>
+            <input id="chkBoot" type="checkbox" class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium">Auto-Award Trophies</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Automatically transfer Longest Road (5+), Largest Army (3+), and Harbormaster (3+).</div>
+            </div>
+            <input id="chkAutoAward" type="checkbox" class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium">Show Bonus / House Rule VP</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Extra ±1 VP counter per player for custom scenarios.</div>
+            </div>
+            <input id="chkBonus" type="checkbox" class="w-4 h-4 accent-[var(--primary)] shrink-0" />
+          </label>
+        </div>
+
+        <!-- Target VP -->
+        <div class="space-y-2 pt-3 border-t border-[var(--border)]">
+          <div class="flex items-center justify-between">
+            <label for="targetRange" class="text-xs font-semibold">Victory Points to Win</label>
+            <span id="targetRangeValue" class="text-xs font-bold tabular-nums px-2 py-0.5 rounded bg-[var(--secondary)]">10 VP</span>
+          </div>
+          <input id="targetRange" type="range" min="6" max="18" value="10" class="w-full accent-[var(--primary)]" />
+        </div>
+
+        <!-- Players Editor -->
+        <div class="space-y-2.5 pt-3 border-t border-[var(--border)]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold">Players (2–6)</span>
+            <button id="btnAddPlayer" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] hover:opacity-90 transition">
+              + Add Player
+            </button>
+          </div>
+          <div id="settingsPlayersList" class="space-y-2"></div>
+        </div>
+
+        <!-- Resets -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
+          <button id="btnResetScores" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+            New Game (Keep Players)
+          </button>
+          <button id="btnResetAll" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--error)] border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+            Reset Everything
+          </button>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-[var(--border)] flex justify-end">
+        <button id="btnDoneSettings" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity Log Drawer -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 flex items-center justify-end bg-black/50 backdrop-blur-[2px]">
+    <div class="w-full max-w-sm h-full bg-[var(--card)] border-l border-[var(--border)] shadow-xl flex flex-col animate-pop">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+        <h2 class="text-sm font-bold">Activity Log</h2>
+        <div class="flex items-center gap-1.5">
+          <button id="btnClearLog" type="button" class="px-2 py-1 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+            Clear
+          </button>
+          <button id="btnCloseHistory" type="button" class="p-1.5 rounded-lg hover:bg-[var(--secondary)] transition" aria-label="Close log">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="historyList" class="flex-1 overflow-y-auto p-3 space-y-1.5 thin-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Private Secret VP Modal -->
+  <div id="secretModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+    <div class="w-full max-w-xs rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-xl p-4 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs text-[var(--muted-foreground)]">Private VP Cards</p>
+          <h3 id="secretModalPlayer" class="text-sm font-bold">Player</h3>
+        </div>
+        <button id="btnCloseSecret" type="button" class="p-1.5 rounded-lg hover:bg-[var(--secondary)] transition" aria-label="Close">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="flex items-center justify-center gap-4 py-2">
+        <button id="btnSecretMinus" type="button" class="w-10 h-10 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-lg font-bold transition">−</button>
+        <div class="text-center min-w-[64px]">
+          <div id="secretModalCount" class="text-3xl font-extrabold tabular-nums">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">cards (+1 ea)</div>
+        </div>
+        <button id="btnSecretPlus" type="button" class="w-10 h-10 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-lg font-bold transition">+</button>
+      </div>
+      <p id="secretModalTotal" class="text-xs text-center text-[var(--muted-foreground)]">Your true total: 2 VP</p>
+      <button id="btnDoneSecret" type="button" class="w-full py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+        Hide &amp; Close
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-lg text-xs font-medium flex items-center gap-2">
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'catan_companion_v2';
+
+    const PIECE_COLORS = [
+      { id: 'red',    label: 'Red',    hex: '#d9483b', text: '#ffffff' },
+      { id: 'blue',   label: 'Blue',   hex: '#2f6fdb', text: '#ffffff' },
+      { id: 'orange', label: 'Orange', hex: '#e07a16', text: '#ffffff' },
+      { id: 'white',  label: 'White',  hex: '#e8e4dc', text: '#292524', border: '#9c968b' },
+      { id: 'green',  label: 'Green',  hex: '#2d8a4e', text: '#ffffff' },
+      { id: 'brown',  label: 'Brown',  hex: '#7c5338', text: '#ffffff' },
+    ];
+
+    const EXPECTED_2D6 = {
+      2: 1/36, 3: 2/36, 4: 3/36, 5: 4/36, 6: 5/36,
+      7: 6/36, 8: 5/36, 9: 4/36, 10: 3/36, 11: 2/36, 12: 1/36
+    };
+
+    const EVENT_FACES = {
+      barbarian: { label: 'Barbarian', short: 'BRB', bg: '#1e293b', fg: '#f8fafc', border: '#475569' },
+      trade:     { label: 'Trade',     short: 'TRD', bg: '#eab308', fg: '#1c1917', border: '#ca8a04' },
+      politics:  { label: 'Politics',  short: 'POL', bg: '#2563eb', fg: '#ffffff', border: '#1d4ed8' },
+      science:   { label: 'Science',   short: 'SCI', bg: '#16a34a', fg: '#ffffff', border: '#15803d' },
+    };
+
+    const METROPOLISES = [
+      { key: 'metroTradeId',    label: 'Trade Metro',    badge: 'Trade +2',    color: '#eab308' },
+      { key: 'metroPoliticsId', label: 'Politics Metro', badge: 'Politics +2', color: '#2563eb' },
+      { key: 'metroScienceId',  label: 'Science Metro',  badge: 'Science +2',  color: '#16a34a' },
+    ];
+
+    function getColor(colorId) {
+      return PIECE_COLORS.find(c => c.id === colorId) || PIECE_COLORS[0];
+    }
+
+    function makePlayer(id, name, colorId) {
+      return {
+        id, name, color: colorId,
+        settlements: 2,
+        cities: 0,
+        vpCards: 0,
+        defenders: 0, // C&K Defenders of Catan (+1 VP each)
+        bonus: 0,
+        roads: 2,     // Road length counter
+        knights: 0,   // Knights played counter
+        harborPts: 0, // Harbormaster points (settlement on port = 1, city = 2)
+      };
+    }
+
+    function defaultState() {
+      return {
+        tab: 'all',
+        scenario: 'base', // 'base' | 'ck' | 'tb_harbor' | 'custom'
+        ckEnabled: false,
+        harborEnabled: false,
+        bootEnabled: false,
+        autoAward: true,
+        showBonus: false,
+        targetVP: 10,
+        sortByRank: true,
+        hideSecretVP: false,
+        currentTurnIdx: 0,
+        // Exclusive trophies
+        longestRoadId: null,
+        largestArmyId: null,
+        harbormasterId: null,
+        oldBootId: null,
+        metroTradeId: null,
+        metroPoliticsId: null,
+        metroScienceId: null,
+        merchantId: null,
+        // Dice state
+        lastDie1: 4,
+        lastDie2: 3,
+        lastEvent: 'barbarian',
+        physicalEvent: 'barbarian',
+        barbarianTrack: 0,
+        rolls: [], // { id, sum, d1, d2, event, source, playerId, time }
+        // Players & logs
+        players: [
+          makePlayer('p1', 'Player 1', 'red'),
+          makePlayer('p2', 'Player 2', 'blue'),
+          makePlayer('p3', 'Player 3', 'orange'),
+          makePlayer('p4', 'Player 4', 'white'),
+        ],
+        history: [],
+        undoStack: [],
+        nextPlayerSeq: 5,
+      };
+    }
+
+    let state = loadState();
+    let lastBumpedId = null;
+    let activeSecretPlayerId = null;
+    let isRolling = false;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.players) || parsed.players.length < 2) {
+          return defaultState();
+        }
+        const merged = { ...defaultState(), ...parsed };
+        merged.players = merged.players.map(p => ({ ...makePlayer(p.id, p.name, p.color), ...p }));
+        return merged;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    function snapshotForUndo() {
+      const snap = JSON.stringify({
+        longestRoadId: state.longestRoadId,
+        largestArmyId: state.largestArmyId,
+        harbormasterId: state.harbormasterId,
+        oldBootId: state.oldBootId,
+        metroTradeId: state.metroTradeId,
+        metroPoliticsId: state.metroPoliticsId,
+        metroScienceId: state.metroScienceId,
+        merchantId: state.merchantId,
+        barbarianTrack: state.barbarianTrack,
+        players: state.players,
+        history: state.history,
+      });
+      state.undoStack.push(snap);
+      if (state.undoStack.length > 40) state.undoStack.shift();
+    }
+
+    function undo() {
+      if (!state.undoStack.length) return;
+      const snap = JSON.parse(state.undoStack.pop());
+      Object.assign(state, snap);
+      saveState();
+      render();
+      showToast('Undid last action');
+    }
+
+    function addLog(text, colorId = null) {
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.history.unshift({ id: Date.now() + Math.random(), text, time, colorId });
+      if (state.history.length > 100) state.history.length = 100;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    function getPlayerById(id) {
+      return state.players.find(p => p.id === id);
+    }
+
+    function getCurrentTurnPlayer() {
+      if (!state.players.length) return null;
+      return state.players[state.currentTurnIdx % state.players.length];
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[s]);
+    }
+
+    // VP Calculations
+    function getTrophyVP(p) {
+      let t = 0;
+      if (state.longestRoadId === p.id) t += 2;
+      if (!state.ckEnabled && state.largestArmyId === p.id) t += 2;
+      if (state.harborEnabled && state.harbormasterId === p.id) t += 2;
+      if (state.ckEnabled) {
+        if (state.metroTradeId === p.id) t += 2;
+        if (state.metroPoliticsId === p.id) t += 2;
+        if (state.metroScienceId === p.id) t += 2;
+        if (state.merchantId === p.id) t += 1;
+      }
+      return t;
+    }
+
+    function getPublicVP(p) {
+      return p.settlements + p.cities * 2 + getTrophyVP(p) +
+        (state.ckEnabled ? p.defenders : 0) +
+        (state.showBonus ? p.bonus : 0);
+    }
+
+    function getTotalVP(p) {
+      return getPublicVP(p) + p.vpCards;
+    }
+
+    function getDisplayedVP(p) {
+      return state.hideSecretVP ? getPublicVP(p) : getTotalVP(p);
+    }
+
+    function getEffectiveTargetVP(p) {
+      return state.targetVP + ((state.bootEnabled && state.oldBootId === p.id) ? 1 : 0);
+    }
+
+    // Official Auto-Award Rule Evaluation
+    // Must meet threshold AND strictly beat current holder. If current holder drops below threshold,
+    // award to sole highest eligible player (if any), else unclaim.
+    function evaluateExclusiveTrophy(holderKey, statKey, minThreshold, trophyName) {
+      if (!state.autoAward) return;
+      const currentHolder = getPlayerById(state[holderKey]);
+      const eligible = state.players.filter(p => p[statKey] >= minThreshold);
+
+      if (currentHolder && currentHolder[statKey] >= minThreshold) {
+        // Only steal if another player strictly beats current holder
+        const higher = eligible.filter(p => p[statKey] > currentHolder[statKey]);
+        if (higher.length > 0) {
+          higher.sort((a, b) => b[statKey] - a[statKey]);
+          const topVal = higher[0][statKey];
+          const tied = higher.filter(p => p[statKey] === topVal);
+          if (tied.length === 1) {
+            state[holderKey] = tied[0].id;
+            addLog(`${tied[0].name} took ${trophyName} from ${currentHolder.name} (${tied[0][statKey]} vs ${currentHolder[statKey]})`, tied[0].color);
+            showToast(`${tied[0].name} took ${trophyName}!`);
+          }
+        }
+        return;
+      }
+
+      // No valid current holder -> give to sole highest eligible player, or null
+      if (eligible.length === 0) {
+        if (currentHolder) {
+          state[holderKey] = null;
+          addLog(`${currentHolder.name} lost ${trophyName} (below ${minThreshold})`, currentHolder.color);
+        }
+        return;
+      }
+      eligible.sort((a, b) => b[statKey] - a[statKey]);
+      const maxVal = eligible[0][statKey];
+      const leaders = eligible.filter(p => p[statKey] === maxVal);
+      if (leaders.length === 1) {
+        const next = leaders[0];
+        if (state[holderKey] !== next.id) {
+          state[holderKey] = next.id;
+          addLog(`${next.name} claimed ${trophyName} (${next[statKey]})`, next.color);
+          showToast(`${next.name} claimed ${trophyName}!`);
+        }
+      } else if (currentHolder) {
+        // Dropped below threshold and remaining leaders are tied -> unclaimed
+        state[holderKey] = null;
+        addLog(`${trophyName} is unclaimed (tie at ${maxVal})`, null);
+      }
+    }
+
+    function setExclusiveTrophy(holderKey, playerId, trophyName, allowToggleOff = true) {
+      const next = (allowToggleOff && state[holderKey] === playerId) ? null : (playerId || null);
+      if (next === state[holderKey]) return;
+      snapshotForUndo();
+      const prev = getPlayerById(state[holderKey]);
+      state[holderKey] = next;
+      if (next) {
+        const curr = getPlayerById(next);
+        lastBumpedId = next;
+        addLog(prev ? `${curr.name} took ${trophyName} from ${prev.name}` : `${curr.name} claimed ${trophyName}`, curr.color);
+        showToast(`${curr.name} holds ${trophyName}`);
+      } else if (prev) {
+        addLog(`${prev.name} lost ${trophyName}`, prev.color);
+      }
+      saveState();
+      render();
+      setTimeout(() => { lastBumpedId = null; }, 300);
+    }
+
+    function mutatePlayer(id, fn) {
+      const p = getPlayerById(id);
+      if (!p) return;
+      snapshotForUndo();
+      fn(p);
+      lastBumpedId = id;
+      saveState();
+      render();
+      setTimeout(() => { lastBumpedId = null; }, 300);
+    }
+
+    // Scenario Presets
+    function applyScenario(scenario) {
+      state.scenario = scenario;
+      if (scenario === 'base') {
+        state.ckEnabled = false;
+        state.harborEnabled = false;
+        state.targetVP = 10;
+      } else if (scenario === 'ck') {
+        state.ckEnabled = true;
+        state.harborEnabled = false;
+        state.targetVP = 13;
+      } else if (scenario === 'tb_harbor') {
+        state.ckEnabled = false;
+        state.harborEnabled = true;
+        state.targetVP = 11;
+      }
+      saveState();
+      render();
+      showToast(`Switched to ${getScenarioName()}`);
+    }
+
+    function getScenarioName() {
+      if (state.ckEnabled && state.harborEnabled) return 'C&K + Harbormaster';
+      if (state.ckEnabled) return 'Cities & Knights';
+      if (state.harborEnabled) return 'Harbormaster';
+      return 'Base Game';
+    }
+
+    // SVG Die Face Renderer
+    function renderDieSvg(val, isRed = false) {
+      const pipCoords = {
+        1: [[50,50]],
+        2: [[28,28],[72,72]],
+        3: [[28,28],[50,50],[72,72]],
+        4: [[28,28],[72,28],[28,72],[72,72]],
+        5: [[28,28],[72,28],[50,50],[28,72],[72,72]],
+        6: [[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]],
+      };
+      const bg = isRed ? '#c83e33' : '#f7f4ee';
+      const pip = isRed ? '#fde047' : '#1f2937';
+      const border = isRed ? '#9f2c23' : '#cfc9bc';
+      const pips = (pipCoords[val] || []).map(([x, y]) =>
+        `<circle cx="${x}" cy="${y}" r="9" fill="${pip}" />`
+      ).join('');
+      return {
+        bg, border,
+        html: `<svg viewBox="0 0 100 100" class="w-12 h-12 sm:w-14 sm:h-14">${pips}</svg>`
+      };
+    }
+
+    function renderEventIcon(ev) {
+      if (ev === 'barbarian') {
+        return `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 16l2-8h12l2 8"/><path d="M12 4v4"/><path d="M9 6h6"/></svg>`;
+      }
+      if (ev === 'trade') {
+        return `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.5 2.5 1.5-1 1.5-2.5 1.5-2.5.5-2.5 1.5 1 1.5 2.5 1.5 2.5-.5 2.5-1.5"/></svg>`;
+      }
+      if (ev === 'politics') {
+        return `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18v2H3v-2zm0-11 4.5 4L12 5l4.5 6L21 7l-1.5 9h-15L3 7z"/></svg>`;
+      }
+      return `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
+    }
+
+    function randomEventFace() {
+      // Official C&K Event Die: 3 Barbarian, 1 Trade, 1 Politics, 1 Science
+      const r = Math.floor(Math.random() * 6);
+      if (r < 3) return 'barbarian';
+      if (r === 3) return 'trade';
+      if (r === 4) return 'politics';
+      return 'science';
+    }
+
+    function recordRoll({ d1, d2, sum, event = null, source = 'virtual' }) {
+      const turnP = getCurrentTurnPlayer();
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.lastDie1 = d1;
+      state.lastDie2 = d2;
+      if (event) state.lastEvent = event;
+      state.rolls.unshift({
+        id: Date.now() + Math.random(),
+        sum, d1, d2, event, source,
+        playerId: turnP ? turnP.id : null,
+        time,
+      });
+      if (state.ckEnabled && event === 'barbarian' && state.barbarianTrack < 7) {
+        state.barbarianTrack++;
+        if (state.barbarianTrack === 7) {
+          addLog('Barbarians reached 7/7 — ATTACK!', null);
+          showToast('Barbarians attack! (7/7)');
+        }
+      }
+      const evTxt = (state.ckEnabled && event) ? ` · ${EVENT_FACES[event].label}` : '';
+      addLog(`${turnP ? turnP.name : 'Table'} rolled ${sum}${evTxt} (${source})`, turnP ? turnP.color : null);
+      saveState();
+      render();
+    }
+
+    function rollVirtualDice() {
+      if (isRolling) return;
+      isRolling = true;
+      const d1El = document.getElementById('die1El');
+      const d2El = document.getElementById('die2El');
+      const evEl = document.getElementById('eventDieEl');
+      d1El.classList.remove('dice-roll-a');
+      d2El.classList.remove('dice-roll-b');
+      evEl.classList.remove('dice-roll-c');
+      void d1El.offsetWidth;
+      d1El.classList.add('dice-roll-a');
+      d2El.classList.add('dice-roll-b');
+      if (state.ckEnabled) evEl.classList.add('dice-roll-c');
+
+      let ticks = 0;
+      const flashInterval = setInterval(() => {
+        const t1 = 1 + Math.floor(Math.random() * 6);
+        const t2 = 1 + Math.floor(Math.random() * 6);
+        const f1 = renderDieSvg(t1, false);
+        const f2 = renderDieSvg(t2, state.ckEnabled);
+        d1El.innerHTML = f1.html;
+        d1El.style.background = f1.bg;
+        d1El.style.border = `1px solid ${f1.border}`;
+        d2El.innerHTML = f2.html;
+        d2El.style.background = f2.bg;
+        d2El.style.border = `1px solid ${f2.border}`;
+        if (state.ckEnabled) {
+          const ev = randomEventFace();
+          const ef = EVENT_FACES[ev];
+          evEl.style.background = ef.bg;
+          evEl.style.color = ef.fg;
+          evEl.style.border = `1px solid ${ef.border}`;
+          evEl.innerHTML = `${renderEventIcon(ev)}<span class="text-xs font-bold leading-none">${ef.short}</span>`;
+        }
+        ticks++;
+        if (ticks >= 7) {
+          clearInterval(flashInterval);
+          const final1 = 1 + Math.floor(Math.random() * 6);
+          const final2 = 1 + Math.floor(Math.random() * 6);
+          const finalEv = state.ckEnabled ? randomEventFace() : null;
+          isRolling = false;
+          recordRoll({ d1: final1, d2: final2, sum: final1 + final2, event: finalEv, source: 'virtual' });
+        }
+      }, 65);
+    }
+
+    function logPhysicalRoll(sum) {
+      // Pick representative dice pair for the die face visual
+      const d1 = Math.min(6, Math.max(1, Math.floor(sum / 2)));
+      const d2 = sum - d1;
+      const ev = state.ckEnabled ? state.physicalEvent : null;
+      recordRoll({ d1, d2, sum, event: ev, source: 'physical' });
+    }
+
+    function undoLastRoll() {
+      if (!state.rolls.length) return;
+      const removed = state.rolls.shift();
+      if (state.ckEnabled && removed.event === 'barbarian' && state.barbarianTrack > 0) {
+        state.barbarianTrack--;
+      }
+      if (state.rolls.length > 0) {
+        state.lastDie1 = state.rolls[0].d1;
+        state.lastDie2 = state.rolls[0].d2;
+        if (state.rolls[0].event) state.lastEvent = state.rolls[0].event;
+      }
+      addLog(`Removed last roll (${removed.sum})`, null);
+      saveState();
+      render();
+      showToast(`Undid roll of ${removed.sum}`);
+    }
+
+    // Secret VP Modal
+    function updateSecretModal() {
+      const p = getPlayerById(activeSecretPlayerId);
+      if (!p) return;
+      document.getElementById('secretModalPlayer').textContent = p.name;
+      document.getElementById('secretModalCount').textContent = p.vpCards;
+      document.getElementById('secretModalTotal').textContent = `Your true total: ${getTotalVP(p)} VP (${getPublicVP(p)} public + ${p.vpCards} secret)`;
+      document.getElementById('btnSecretMinus').disabled = p.vpCards <= 0;
+    }
+
+    function openSecretModal(playerId) {
+      activeSecretPlayerId = playerId;
+      updateSecretModal();
+      document.getElementById('secretModal').classList.remove('hidden');
+    }
+
+    function closeSecretModal() {
+      activeSecretPlayerId = null;
+      document.getElementById('secretModal').classList.add('hidden');
+    }
+
+    function renderConfetti() {
+      const layer = document.getElementById('confettiLayer');
+      if (layer.children.length > 0) return;
+      const colors = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--success)'];
+      for (let i = 0; i < 18; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'confetti-dot';
+        dot.style.left = `${(i * 5.8 + 2) % 98}%`;
+        dot.style.background = colors[i % colors.length];
+        dot.style.animationDelay = `${(i % 6) * 0.28}s`;
+        dot.style.animationDuration = `${1.5 + (i % 4) * 0.25}s`;
+        layer.appendChild(dot);
+      }
+    }
+
+    // Render Dice Section
+    function renderDice() {
+      const d1El = document.getElementById('die1El');
+      const d2El = document.getElementById('die2El');
+      const evEl = document.getElementById('eventDieEl');
+      if (!isRolling) {
+        const f1 = renderDieSvg(state.lastDie1, false);
+        const f2 = renderDieSvg(state.lastDie2, state.ckEnabled);
+        d1El.innerHTML = f1.html;
+        d1El.style.background = f1.bg;
+        d1El.style.border = `1px solid ${f1.border}`;
+        d2El.innerHTML = f2.html;
+        d2El.style.background = f2.bg;
+        d2El.style.border = `1px solid ${f2.border}`;
+        evEl.classList.toggle('hidden', !state.ckEnabled);
+        if (state.ckEnabled) {
+          const ef = EVENT_FACES[state.lastEvent || 'barbarian'];
+          evEl.style.background = ef.bg;
+          evEl.style.color = ef.fg;
+          evEl.style.border = `1px solid ${ef.border}`;
+          evEl.innerHTML = `${renderEventIcon(state.lastEvent || 'barbarian')}<span class="text-xs font-bold leading-none">${ef.short}</span>`;
+        }
+      }
+
+      const latest = state.rolls[0];
+      const sumEl = document.getElementById('rollSumDisplay');
+      const tagEl = document.getElementById('rollSumTag');
+      const metaEl = document.getElementById('lastRollMeta');
+      if (latest) {
+        sumEl.textContent = latest.sum;
+        const p = getPlayerById(latest.playerId);
+        metaEl.textContent = `${p ? p.name : 'Table'} · ${latest.source === 'virtual' ? 'Virtual' : 'Physical'} · ${latest.time}`;
+        if (latest.sum === 7) {
+          tagEl.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--error)] text-white';
+          tagEl.textContent = 'Robber!';
+          tagEl.classList.remove('hidden');
+        } else if (state.ckEnabled && latest.event) {
+          const ef = EVENT_FACES[latest.event];
+          tagEl.className = 'px-2 py-0.5 rounded-full text-xs font-semibold';
+          tagEl.style.background = ef.bg;
+          tagEl.style.color = ef.fg;
+          tagEl.textContent = ef.label;
+          tagEl.classList.remove('hidden');
+        } else {
+          tagEl.classList.add('hidden');
+        }
+      } else {
+        sumEl.textContent = '—';
+        tagEl.classList.add('hidden');
+        metaEl.textContent = 'Tap dice or Roll to throw';
+      }
+
+      document.getElementById('btnUndoRoll').disabled = state.rolls.length === 0;
+      document.getElementById('totalRollsBadge').textContent = `${state.rolls.length} total`;
+
+      // Last 5 Rolls
+      const last5 = document.getElementById('last5List');
+      const slots = [];
+      for (let i = 0; i < 5; i++) {
+        const r = state.rolls[i];
+        if (!r) {
+          slots.push(`<div class="rounded-xl border border-dashed border-[var(--border)] flex items-center justify-center text-xs text-[var(--muted-foreground)]">—</div>`);
+        } else {
+          const is7 = r.sum === 7;
+          const p = getPlayerById(r.playerId);
+          const pc = p ? getColor(p.color) : null;
+          const evShort = (state.ckEnabled && r.event) ? EVENT_FACES[r.event].short : '';
+          slots.push(`
+            <div class="rounded-xl border ${i === 0 ? 'border-[var(--primary)]' : 'border-[var(--border)]'} ${is7 ? 'bg-[var(--error)] text-white' : 'bg-[var(--background)]'} px-1 py-1.5 flex flex-col items-center justify-center gap-0.5">
+              <span class="text-sm font-extrabold tabular-nums leading-none">${r.sum}</span>
+              <span class="text-xs leading-none ${is7 ? 'opacity-90' : 'text-[var(--muted-foreground)]'} flex items-center gap-1">
+                ${pc ? `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:${pc.hex}; ${pc.border ? `border:1px solid ${pc.border};` : ''}"></span>` : ''}
+                ${evShort || (p ? escapeHtml(p.name.slice(0, 2)) : '')}
+              </span>
+            </div>
+          `);
+        }
+      }
+      last5.innerHTML = slots.join('');
+
+      // Physical 2–12 Keypad
+      const keypad = document.getElementById('diceKeypad');
+      keypad.innerHTML = [2,3,4,5,6,7,8,9,10,11,12].map(n => {
+        const isHot = n === 6 || n === 8;
+        const is7 = n === 7;
+        return `
+        <button type="button" data-log-sum="${n}"
+          class="h-10 rounded-xl border text-sm font-bold tabular-nums transition flex flex-col items-center justify-center leading-none ${
+            is7
+              ? 'border-[var(--error)] bg-[var(--background)] text-[var(--error)] hover:bg-[var(--secondary)]'
+              : isHot
+                ? 'border-[var(--border)] bg-[var(--background)] text-[var(--chart-1)] hover:bg-[var(--secondary)]'
+                : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]'
+          }">
+          <span>${n}</span>
+        </button>`;
+      }).join('');
+
+      // C&K Physical event selector
+      document.getElementById('physicalEventWrap').classList.toggle('hidden', !state.ckEnabled);
+      document.querySelectorAll('.ev-pick-btn').forEach(btn => {
+        const ev = btn.dataset.ev;
+        const ef = EVENT_FACES[ev];
+        const active = state.physicalEvent === ev;
+        btn.style.background = active ? ef.bg : 'transparent';
+        btn.style.color = active ? ef.fg : 'var(--muted-foreground)';
+        btn.style.borderColor = active ? ef.border : 'var(--border)';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+
+      // C&K Barbarian Track
+      document.getElementById('barbarianPanel').classList.toggle('hidden', !state.ckEnabled);
+      document.getElementById('barbarianAlert').classList.toggle('hidden', !(state.ckEnabled && state.barbarianTrack >= 7));
+      if (state.ckEnabled) {
+        document.getElementById('barbarianCountLabel').textContent = `${state.barbarianTrack} / 7`;
+        document.getElementById('barbarianSteps').innerHTML = [1,2,3,4,5,6,7].map(i => `
+          <div class="h-3 rounded-full transition ${i <= state.barbarianTrack ? (i === 7 ? 'bg-[var(--error)]' : 'bg-[var(--warning)]') : 'bg-[var(--secondary)]'}"></div>
+        `).join('');
+      }
+
+      // Distribution Stats Chart
+      const counts = {};
+      for (let n = 2; n <= 12; n++) counts[n] = 0;
+      state.rolls.forEach(r => { if (counts[r.sum] !== undefined) counts[r.sum]++; });
+      const total = state.rolls.length;
+      const maxCount = Math.max(1, ...Object.values(counts));
+      const maxExpected = total * EXPECTED_2D6[7];
+      const scaleMax = Math.max(maxCount, maxExpected, 1);
+
+      document.getElementById('statsChart').innerHTML = `
+        <div class="grid grid-cols-11 gap-1 sm:gap-1.5 items-end h-28 sm:h-32">
+          ${[2,3,4,5,6,7,8,9,10,11,12].map(n => {
+            const c = counts[n];
+            const barH = total > 0 ? Math.round((c / scaleMax) * 100) : 0;
+            const expH = total > 0 ? Math.round(((total * EXPECTED_2D6[n]) / scaleMax) * 100) : Math.round((EXPECTED_2D6[n] / EXPECTED_2D6[7]) * 85);
+            const pct = total > 0 ? Math.round((c / total) * 100) : 0;
+            const color = n === 7 ? 'var(--error)' : 'var(--chart-1)';
+            return `
+            <div class="flex flex-col items-center justify-end h-full gap-1" title="Rolled ${n}: ${c} times (${pct}%) · Expected: ${Math.round(EXPECTED_2D6[n]*1000)/10}%">
+              <span class="text-xs tabular-nums font-semibold leading-none ${c > 0 ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)] opacity-50'}">${c}</span>
+              <div class="relative w-full flex-1 bg-[var(--secondary)] rounded-t-md overflow-hidden flex items-end">
+                <div class="w-full rounded-t-md transition-all duration-300" style="height:${barH}%; background:${color}"></div>
+                <div class="absolute left-0 right-0 h-0.5 bg-[var(--foreground)] opacity-55" style="bottom:${expH}%"></div>
+              </div>
+              <span class="text-xs font-bold tabular-nums leading-none ${n === 7 ? 'text-[var(--error)]' : (n === 6 || n === 8 ? 'text-[var(--chart-1)]' : 'text-[var(--muted-foreground)]')}">${n}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+
+      const sevenPct = total > 0 ? Math.round((counts[7] / total) * 100) : 0;
+      document.getElementById('sevenStat').textContent = `7s: ${counts[7]} (${sevenPct}%)`;
+      document.getElementById('statsSummary').textContent = total > 0
+        ? `Based on ${total} recorded roll${total === 1 ? '' : 's'} (expected 7s: 16.7%)`
+        : 'Actual rolls vs. expected 2d6 odds';
+    }
+
+    function renderTrophiesBar() {
+      const bar = document.getElementById('trophiesBar');
+      const playerOpts = `<option value="">Unclaimed</option>` + state.players
+        .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+
+      const cards = [];
+      const roadH = getPlayerById(state.longestRoadId);
+      cards.push(`
+        <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold">Longest Road <span class="text-[var(--muted-foreground)] font-normal">(+2)</span></div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">${roadH ? `${escapeHtml(roadH.name)} · ${roadH.roads} seg` : 'Needs 5+ roads'}</div>
+          </div>
+          <select data-trophy-select="longestRoadId" data-trophy-name="Longest Road"
+            class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] max-w-[125px]">
+            ${playerOpts}
+          </select>
+        </div>
+      `);
+
+      if (!state.ckEnabled) {
+        const armyH = getPlayerById(state.largestArmyId);
+        cards.push(`
+          <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold">Largest Army <span class="text-[var(--muted-foreground)] font-normal">(+2)</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate">${armyH ? `${escapeHtml(armyH.name)} · ${armyH.knights} knights` : 'Needs 3+ knights'}</div>
+            </div>
+            <select data-trophy-select="largestArmyId" data-trophy-name="Largest Army"
+              class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] max-w-[125px]">
+              ${playerOpts}
+            </select>
+          </div>
+        `);
+      }
+
+      if (state.harborEnabled) {
+        const harbH = getPlayerById(state.harbormasterId);
+        cards.push(`
+          <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold">Harbormaster <span class="text-[var(--muted-foreground)] font-normal">(+2)</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate">${harbH ? `${escapeHtml(harbH.name)} · ${harbH.harborPts} pts` : 'Needs 3+ port pts'}</div>
+            </div>
+            <select data-trophy-select="harbormasterId" data-trophy-name="Harbormaster"
+              class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] max-w-[125px]">
+              ${playerOpts}
+            </select>
+          </div>
+        `);
+      }
+
+      if (state.ckEnabled) {
+        METROPOLISES.forEach(m => {
+          const h = getPlayerById(state[m.key]);
+          cards.push(`
+            <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${m.color}"></span>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold">${m.label} <span class="text-[var(--muted-foreground)] font-normal">(+2)</span></div>
+                  <div class="text-xs text-[var(--muted-foreground)] truncate">${h ? escapeHtml(h.name) : 'Unclaimed'}</div>
+                </div>
+              </div>
+              <select data-trophy-select="${m.key}" data-trophy-name="${m.label}"
+                class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] max-w-[125px]">
+                ${playerOpts}
+              </select>
+            </div>
+          `);
+        });
+        const merchH = getPlayerById(state.merchantId);
+        cards.push(`
+          <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold">Merchant <span class="text-[var(--muted-foreground)] font-normal">(+1)</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate">${merchH ? escapeHtml(merchH.name) : 'Unclaimed'}</div>
+            </div>
+            <select data-trophy-select="merchantId" data-trophy-name="Merchant"
+              class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] max-w-[125px]">
+              ${playerOpts}
+            </select>
+          </div>
+        `);
+      }
+
+      if (state.bootEnabled) {
+        const bootH = getPlayerById(state.oldBootId);
+        cards.push(`
+          <div class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--card)] border ${bootH ? 'border-[var(--warning)]' : 'border-[var(--border)]'}">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold">Old Boot <span class="text-[var(--muted-foreground)] font-normal">(+1 to win)</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate">${bootH ? `${escapeHtml(bootH.name)} needs ${state.targetVP + 1} VP` : 'Not drawn yet'}</div>
+            </div>
+            <select data-trophy-select="oldBootId" data-trophy-name="Old Boot"
+              class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] max-w-[125px]">
+              ${playerOpts}
+            </select>
+          </div>
+        `);
+      }
+
+      bar.innerHTML = cards.join('');
+      bar.querySelectorAll('select[data-trophy-select]').forEach(sel => {
+        sel.value = state[sel.dataset.trophySelect] || '';
+      });
+    }
+
+    function render(syncSettings = true) {
+      // Tabs visibility
+      document.getElementById('diceSection').classList.toggle('hidden', state.tab === 'scores');
+      document.getElementById('scoreSection').classList.toggle('hidden', state.tab === 'dice');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.className = `tab-btn px-3 py-1.5 rounded-lg transition whitespace-nowrap ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold'
+            : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]'
+        }`;
+      });
+
+      // Header meta
+      document.getElementById('scenarioBadge').textContent = getScenarioName();
+      document.getElementById('targetLabel').textContent = `${state.targetVP} VP`;
+      document.getElementById('playerCountLabel').textContent = `${state.players.length} players`;
+      document.getElementById('btnUndo').disabled = state.undoStack.length === 0;
+      document.getElementById('historyCount').textContent = state.history.length;
+      document.getElementById('sortLabel').textContent = state.sortByRank ? 'By Rank' : 'Seat Order';
+
+      // Turn selector
+      const turnSelect = document.getElementById('turnSelect');
+      turnSelect.innerHTML = state.players.map((p, idx) =>
+        `<option value="${idx}">${escapeHtml(p.name)}</option>`
+      ).join('');
+      state.currentTurnIdx = state.currentTurnIdx % state.players.length;
+      turnSelect.value = String(state.currentTurnIdx);
+
+      // Secret VP toggle UI
+      const modeBadge = document.getElementById('modeBadge');
+      const secretLabel = document.getElementById('secretLabel');
+      const secretIcon = document.getElementById('secretIcon');
+      if (state.hideSecretVP) {
+        modeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[var(--warning)]"></span>Secret VP Hidden`;
+        secretLabel.textContent = 'Reveal VP';
+        secretIcon.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+      } else {
+        modeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)]"></span>Full View`;
+        secretLabel.textContent = 'Hide Secret VP';
+        secretIcon.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      }
+
+      renderDice();
+      renderTrophiesBar();
+
+      // Ranking & Winner
+      const rankedPlayers = [...state.players].sort((a, b) => getDisplayedVP(b) - getDisplayedVP(a));
+      const rankMap = {};
+      rankedPlayers.forEach((p, idx) => {
+        rankMap[p.id] = (idx > 0 && getDisplayedVP(p) === getDisplayedVP(rankedPlayers[idx - 1]))
+          ? rankMap[rankedPlayers[idx - 1].id]
+          : idx + 1;
+      });
+
+      const winners = state.players.filter(p => getTotalVP(p) >= getEffectiveTargetVP(p));
+      const publicWinners = state.players.filter(p => getPublicVP(p) >= getEffectiveTargetVP(p));
+      const banner = document.getElementById('winnerBanner');
+      const revealBtn = document.getElementById('btnRevealFromBanner');
+      if (publicWinners.length > 0 || (!state.hideSecretVP && winners.length > 0)) {
+        const list = (state.hideSecretVP ? publicWinners : winners).sort((a, b) => getTotalVP(b) - getTotalVP(a));
+        const top = list[0];
+        document.getElementById('winnerText').textContent =
+          `${top.name} wins with ${state.hideSecretVP ? getPublicVP(top) : getTotalVP(top)} VP!`;
+        revealBtn.classList.toggle('hidden', !state.hideSecretVP);
+        banner.classList.remove('hidden');
+        renderConfetti();
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Render player scorecards
+      const turnPlayer = getCurrentTurnPlayer();
+      const displayOrder = state.sortByRank ? rankedPlayers : state.players;
+      document.getElementById('playersGrid').innerHTML = displayOrder.map(p => {
+        const c = getColor(p.color);
+        const rank = rankMap[p.id];
+        const pubVP = getPublicVP(p);
+        const shownVP = getDisplayedVP(p);
+        const targetForPlayer = getEffectiveTargetVP(p);
+        const hasBoot = state.bootEnabled && state.oldBootId === p.id;
+        const isRoad = state.longestRoadId === p.id;
+        const isArmy = !state.ckEnabled && state.largestArmyId === p.id;
+        const isHarb = state.harborEnabled && state.harbormasterId === p.id;
+        const isMerch = state.ckEnabled && state.merchantId === p.id;
+        const heldMetros = state.ckEnabled ? METROPOLISES.filter(m => state[m.key] === p.id) : [];
+        const isTurn = turnPlayer && turnPlayer.id === p.id;
+        const isWinner = state.hideSecretVP ? pubVP >= targetForPlayer : getTotalVP(p) >= targetForPlayer;
+        const canUpgrade = p.settlements > 0 && p.cities < 4;
+
+        const denom = Math.max(targetForPlayer, shownVP, 1);
+        const wSet = (p.settlements / denom) * 100;
+        const wCit = ((p.cities * 2) / denom) * 100;
+        const wTro = (getTrophyVP(p) / denom) * 100;
+        const wDef = (state.ckEnabled ? (p.defenders / denom) * 100 : 0);
+        const wVPC = (!state.hideSecretVP ? (p.vpCards / denom) * 100 : 0);
+        const wBon = (state.showBonus && p.bonus > 0 ? (p.bonus / denom) * 100 : 0);
+        const bumpClass = lastBumpedId === p.id ? 'animate-bump' : '';
+
+        return `
+        <article class="rounded-2xl bg-[var(--card)] border ${isTurn ? 'border-[var(--primary)]' : 'border-[var(--border)]'} p-3.5 sm:p-4 flex flex-col gap-3 transition ${isWinner ? 'shadow-md' : ''}">
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="relative w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-sm"
+                   style="background:${c.hex}; color:${c.text}; ${c.border ? `border:1px solid ${c.border};` : ''}">
+                ${escapeHtml(p.name.trim().slice(0, 2).toUpperCase() || 'P')}
+                <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold flex items-center justify-center tabular-nums">${rank}</span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h3 class="text-sm sm:text-base font-bold truncate">${escapeHtml(p.name)}</h3>
+                  ${isTurn ? `<span class="px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)]">Turn</span>` : ''}
+                  ${isWinner ? `<span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--success)] text-[var(--primary-foreground)]">Winner</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1 text-xs text-[var(--muted-foreground)] flex-wrap mt-0.5">
+                  <span>${c.label}</span>
+                  ${isRoad ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Road +2</span>` : ''}
+                  ${isArmy ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Army +2</span>` : ''}
+                  ${isHarb ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Harbor +2</span>` : ''}
+                  ${isMerch ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] font-medium">Merchant +1</span>` : ''}
+                  ${hasBoot ? `<span class="px-1.5 py-0.5 rounded bg-[var(--warning)] text-white font-medium">Old Boot</span>` : ''}
+                  ${heldMetros.map(m => `<span class="px-1.5 py-0.5 rounded text-xs font-medium text-white" style="background:${m.color}">${m.badge}</span>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0">
+              <div class="text-3xl sm:text-4xl font-extrabold leading-none tracking-tight tabular-nums ${bumpClass}">${shownVP}</div>
+              <div class="text-xs ${hasBoot ? 'text-[var(--warning)] font-semibold' : 'text-[var(--muted-foreground)]'} mt-0.5 tabular-nums">${state.hideSecretVP ? `pub / ${targetForPlayer}` : `/ ${targetForPlayer} VP`}</div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden flex">
+            <div class="h-full transition-all duration-300" style="width:${wSet}%; background:var(--chart-1)"></div>
+            <div class="h-full transition-all duration-300" style="width:${wCit}%; background:var(--chart-2)"></div>
+            <div class="h-full transition-all duration-300" style="width:${wTro}%; background:var(--chart-3)"></div>
+            <div class="h-full transition-all duration-300" style="width:${wDef}%; background:var(--chart-6)"></div>
+            <div class="h-full transition-all duration-300" style="width:${wVPC}%; background:var(--chart-4)"></div>
+            <div class="h-full transition-all duration-300" style="width:${wBon}%; background:var(--chart-5)"></div>
+          </div>
+
+          <!-- VP Counters -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-2 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium">Settle</span>
+                <span class="text-[var(--muted-foreground)] tabular-nums">${p.settlements}/5</span>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <button type="button" data-action="settle-dec" data-id="${p.id}" ${p.settlements <= 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-sm transition">−</button>
+                <span class="text-sm font-bold tabular-nums">+${p.settlements}</span>
+                <button type="button" data-action="settle-inc" data-id="${p.id}" ${p.settlements >= 5 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-sm transition">+</button>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-2 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium">Cities</span>
+                <span class="text-[var(--muted-foreground)] tabular-nums">${p.cities}/4</span>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <button type="button" data-action="city-dec" data-id="${p.id}" ${p.cities <= 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-sm transition">−</button>
+                <span class="text-sm font-bold tabular-nums">+${p.cities * 2}</span>
+                <button type="button" data-action="city-inc" data-id="${p.id}" ${p.cities >= 4 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-sm transition">+</button>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-2 flex flex-col gap-1.5 col-span-2 sm:col-span-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium">VP Cards</span>
+                <span class="text-[var(--muted-foreground)] tabular-nums">${state.hideSecretVP ? 'secret' : p.vpCards}</span>
+              </div>
+              ${state.hideSecretVP ? `
+                <button type="button" data-action="secret-edit" data-id="${p.id}" class="h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] text-xs font-medium transition">Private Edit</button>
+              ` : `
+                <div class="flex items-center justify-between gap-1">
+                  <button type="button" data-action="vpcard-dec" data-id="${p.id}" ${p.vpCards <= 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-sm transition">−</button>
+                  <span class="text-sm font-bold tabular-nums">+${p.vpCards}</span>
+                  <button type="button" data-action="vpcard-inc" data-id="${p.id}" class="w-7 h-7 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold text-sm transition">+</button>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- Tracked Counters Row (Road Length, Knights, Harbormaster / Defenders) -->
+          <div class="grid ${state.ckEnabled || state.harborEnabled ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'} gap-2">
+            <!-- Road Length -->
+            <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] px-2.5 py-2 flex items-center justify-between gap-1.5">
+              <div class="text-xs leading-tight">
+                <div class="font-semibold">Road</div>
+                <div class="text-[var(--muted-foreground)] tabular-nums">${p.roads >= 5 ? (isRoad ? 'Holder' : '≥5') : 'min 5'}</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="road-dec" data-id="${p.id}" ${p.roads <= 0 ? 'disabled' : ''} class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-xs transition">−</button>
+                <span class="min-w-[18px] text-center text-xs font-bold tabular-nums">${p.roads}</span>
+                <button type="button" data-action="road-inc" data-id="${p.id}" class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold text-xs transition">+</button>
+              </div>
+            </div>
+
+            <!-- Knights (Base/Harbor) OR Defenders of Catan (C&K) -->
+            ${state.ckEnabled ? `
+              <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] px-2.5 py-2 flex items-center justify-between gap-1.5">
+                <div class="text-xs leading-tight">
+                  <div class="font-semibold">Defender</div>
+                  <div class="text-[var(--muted-foreground)] tabular-nums">+1 VP ea</div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="def-dec" data-id="${p.id}" ${p.defenders <= 0 ? 'disabled' : ''} class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-xs transition">−</button>
+                  <span class="min-w-[18px] text-center text-xs font-bold tabular-nums">${p.defenders}</span>
+                  <button type="button" data-action="def-inc" data-id="${p.id}" class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold text-xs transition">+</button>
+                </div>
+              </div>
+            ` : `
+              <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] px-2.5 py-2 flex items-center justify-between gap-1.5">
+                <div class="text-xs leading-tight">
+                  <div class="font-semibold">Knights</div>
+                  <div class="text-[var(--muted-foreground)] tabular-nums">${p.knights >= 3 ? (isArmy ? 'Holder' : '≥3') : 'min 3'}</div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="knight-dec" data-id="${p.id}" ${p.knights <= 0 ? 'disabled' : ''} class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-xs transition">−</button>
+                  <span class="min-w-[18px] text-center text-xs font-bold tabular-nums">${p.knights}</span>
+                  <button type="button" data-action="knight-inc" data-id="${p.id}" class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold text-xs transition">+</button>
+                </div>
+              </div>
+            `}
+
+            ${state.harborEnabled ? `
+              <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] px-2.5 py-2 flex items-center justify-between gap-1.5 col-span-2 sm:col-span-1">
+                <div class="text-xs leading-tight">
+                  <div class="font-semibold">Harbor</div>
+                  <div class="text-[var(--muted-foreground)] tabular-nums">${p.harborPts >= 3 ? (isHarb ? 'Holder' : '≥3') : 'min 3'}</div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="harbor-dec" data-id="${p.id}" ${p.harborPts <= 0 ? 'disabled' : ''} class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 font-bold text-xs transition">−</button>
+                  <span class="min-w-[18px] text-center text-xs font-bold tabular-nums">${p.harborPts}</span>
+                  <button type="button" data-action="harbor-inc" data-id="${p.id}" class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold text-xs transition">+</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          ${state.showBonus ? `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs">
+            <span class="font-medium text-[var(--muted-foreground)]">Bonus / House Rule VP</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="bonus-dec" data-id="${p.id}" class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold transition">−</button>
+              <span class="min-w-[28px] text-center font-bold tabular-nums">${p.bonus >= 0 ? `+${p.bonus}` : p.bonus}</span>
+              <button type="button" data-action="bonus-inc" data-id="${p.id}" class="w-6 h-6 rounded-md bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] font-bold transition">+</button>
+            </div>
+          </div>` : ''}
+
+          <!-- Quick Action Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <button type="button" data-action="upgrade" data-id="${p.id}" ${!canUpgrade ? 'disabled' : ''}
+              class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed transition">
+              Upgrade → City
+            </button>
+            ${state.ckEnabled ? `
+              <button type="button" data-action="merchant" data-id="${p.id}"
+                class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] transition ${isMerch ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'hover:bg-[var(--secondary)]'}">
+                ${isMerch ? '✓ Merchant' : 'Merchant'}
+              </button>
+            ` : ''}
+            ${state.bootEnabled ? `
+              <button type="button" data-action="old-boot" data-id="${p.id}"
+                class="px-2.5 py-1 rounded-lg text-xs font-medium border transition ${hasBoot ? 'bg-[var(--warning)] text-white border-transparent' : 'border-[var(--border)] hover:bg-[var(--secondary)]'}">
+                ${hasBoot ? '✓ Old Boot' : 'Old Boot'}
+              </button>
+            ` : ''}
+          </div>
+        </article>`;
+      }).join('');
+
+      // Legend
+      const leg = [
+        `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-1)]"></span>Settlements (1)</span>`,
+        `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-2)]"></span>Cities (2)</span>`,
+        `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-3)]"></span>Trophies</span>`,
+      ];
+      if (state.ckEnabled) leg.push(`<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-6)]"></span>Defenders (1)</span>`);
+      leg.push(`<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-4)]"></span>VP Cards (1)</span>`);
+      if (state.showBonus) leg.push(`<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-5)]"></span>Bonus VP</span>`);
+      document.getElementById('vpLegend').innerHTML = leg.join('');
+
+      renderHistory();
+      if (syncSettings && !document.getElementById('settingsModal').classList.contains('hidden')) {
+        renderSettingsPlayers();
+      }
+      if (activeSecretPlayerId) updateSecretModal();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (!state.history.length) {
+        list.innerHTML = `<div class="text-xs text-[var(--muted-foreground)] text-center py-8">No actions recorded yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.history.map(item => {
+        const c = item.colorId ? getColor(item.colorId) : null;
+        return `
+        <div class="flex items-start gap-2.5 px-2.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style="background:${c ? c.hex : 'var(--muted-foreground)'}; ${c && c.border ? `border:1px solid ${c.border};` : ''}"></span>
+          <div class="min-w-0 flex-1">
+            <div class="text-[var(--foreground)] leading-snug">${escapeHtml(item.text)}</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5 tabular-nums">${escapeHtml(item.time)}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderSettingsPlayers() {
+      document.getElementById('targetRange').value = state.targetVP;
+      document.getElementById('targetRangeValue').textContent = `${state.targetVP} VP`;
+      document.getElementById('chkCK').checked = state.ckEnabled;
+      document.getElementById('chkHarbor').checked = state.harborEnabled;
+      document.getElementById('chkBoot').checked = state.bootEnabled;
+      document.getElementById('chkAutoAward').checked = state.autoAward;
+      document.getElementById('chkBonus').checked = state.showBonus;
+      document.getElementById('btnAddPlayer').disabled = state.players.length >= 6;
+
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        const isMatch =
+          (btn.dataset.scenario === 'base' && !state.ckEnabled && !state.harborEnabled) ||
+          (btn.dataset.scenario === 'ck' && state.ckEnabled && !state.harborEnabled) ||
+          (btn.dataset.scenario === 'tb_harbor' && !state.ckEnabled && state.harborEnabled);
+        btn.className = `scenario-btn text-left p-2.5 rounded-xl border transition ${
+          isMatch
+            ? 'border-[var(--primary)] bg-[var(--secondary)]'
+            : 'border-[var(--border)] hover:bg-[var(--secondary)]'
+        }`;
+      });
+
+      document.getElementById('settingsPlayersList').innerHTML = state.players.map(p => `
+        <div class="flex items-center gap-2 p-2 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <div class="flex items-center gap-1 shrink-0">
+            ${PIECE_COLORS.map(c => `
+              <button type="button" data-pick-color="${c.id}" data-player-id="${p.id}" title="${c.label}"
+                class="w-5 h-5 rounded-full transition ${p.color === c.id ? 'ring-2 ring-offset-1 ring-[var(--primary)] scale-110' : 'opacity-65 hover:opacity-100'}"
+                style="background:${c.hex}; ${c.border ? `border:1px solid ${c.border};` : ''}"></button>
+            `).join('')}
+          </div>
+          <input type="text" data-rename-id="${p.id}" value="${escapeHtml(p.name)}" maxlength="20"
+            class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-medium text-[var(--foreground)]" />
+          <button type="button" data-remove-id="${p.id}" ${state.players.length <= 2 ? 'disabled' : ''} title="Remove player"
+            class="p-1.5 rounded-lg hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--error)] disabled:opacity-30 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function resetScoresOnly() {
+      snapshotForUndo();
+      state.longestRoadId = null;
+      state.largestArmyId = null;
+      state.harbormasterId = null;
+      state.oldBootId = null;
+      state.metroTradeId = null;
+      state.metroPoliticsId = null;
+      state.metroScienceId = null;
+      state.merchantId = null;
+      state.barbarianTrack = 0;
+      state.rolls = [];
+      state.currentTurnIdx = 0;
+      state.players.forEach(p => {
+        p.settlements = 2;
+        p.cities = 0;
+        p.vpCards = 0;
+        p.defenders = 0;
+        p.bonus = 0;
+        p.roads = 2;
+        p.knights = 0;
+        p.harborPts = 0;
+      });
+      addLog('Started a new game (scores, trophies & rolls reset)');
+      saveState();
+      render();
+      showToast('New game started');
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.dataset.tab;
+        saveState();
+        render();
+      });
+    });
+
+    document.getElementById('turnSelect').addEventListener('change', e => {
+      state.currentTurnIdx = Number(e.target.value);
+      saveState();
+      render();
+    });
+
+    document.getElementById('btnNextTurn').addEventListener('click', () => {
+      state.currentTurnIdx = (state.currentTurnIdx + 1) % state.players.length;
+      saveState();
+      render();
+    });
+
+    // Dice controls
+    document.getElementById('btnRollDice').addEventListener('click', rollVirtualDice);
+    document.getElementById('diceStage').addEventListener('click', rollVirtualDice);
+    document.getElementById('diceStage').addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rollVirtualDice(); }
+    });
+    document.getElementById('btnUndoRoll').addEventListener('click', undoLastRoll);
+    document.getElementById('btnResetDice').addEventListener('click', () => {
+      state.rolls = [];
+      saveState();
+      render();
+      showToast('Roll history cleared');
+    });
+    document.getElementById('diceKeypad').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-log-sum]');
+      if (!btn) return;
+      logPhysicalRoll(Number(btn.dataset.logSum));
+    });
+    document.getElementById('physicalEventWrap').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-ev]');
+      if (!btn) return;
+      state.physicalEvent = btn.dataset.ev;
+      saveState();
+      renderDice();
+    });
+    document.getElementById('btnBarbInc').addEventListener('click', () => {
+      if (state.barbarianTrack < 7) { state.barbarianTrack++; saveState(); renderDice(); }
+    });
+    document.getElementById('btnBarbDec').addEventListener('click', () => {
+      if (state.barbarianTrack > 0) { state.barbarianTrack--; saveState(); renderDice(); }
+    });
+    document.getElementById('btnResolveBarbarians').addEventListener('click', () => {
+      state.barbarianTrack = 0;
+      addLog('Barbarian attack resolved — track reset to 0/7');
+      saveState();
+      render();
+    });
+
+    // Trophies bar dropdown delegation
+    document.getElementById('trophiesBar').addEventListener('change', e => {
+      const sel = e.target.closest('select[data-trophy-select]');
+      if (!sel) return;
+      setExclusiveTrophy(sel.dataset.trophySelect, sel.value || null, sel.dataset.trophyName, false);
+    });
+
+    // Player cards delegation
+    document.getElementById('playersGrid').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || btn.disabled) return;
+      const { action, id } = btn.dataset;
+      const p = getPlayerById(id);
+      if (!p) return;
+
+      switch (action) {
+        case 'settle-inc':
+          if (p.settlements < 5) mutatePlayer(id, pl => { pl.settlements++; addLog(`${pl.name} built a settlement (+1)`, pl.color); });
+          break;
+        case 'settle-dec':
+          if (p.settlements > 0) mutatePlayer(id, pl => { pl.settlements--; addLog(`${pl.name} removed a settlement (−1)`, pl.color); });
+          break;
+        case 'city-inc':
+          if (p.cities < 4) mutatePlayer(id, pl => { pl.cities++; addLog(`${pl.name} added a city (+2)`, pl.color); });
+          break;
+        case 'city-dec':
+          if (p.cities > 0) mutatePlayer(id, pl => { pl.cities--; addLog(`${pl.name} removed a city (−2)`, pl.color); });
+          break;
+        case 'upgrade':
+          if (p.settlements > 0 && p.cities < 4) {
+            mutatePlayer(id, pl => {
+              pl.settlements--;
+              pl.cities++;
+              addLog(`${pl.name} upgraded settlement to city (+1 net)`, pl.color);
+            });
+            showToast(`${p.name} upgraded to a City`);
+          }
+          break;
+        case 'vpcard-inc':
+          mutatePlayer(id, pl => { pl.vpCards++; addLog(`${pl.name} gained a VP card (+1)`, pl.color); });
+          break;
+        case 'vpcard-dec':
+          if (p.vpCards > 0) mutatePlayer(id, pl => { pl.vpCards--; addLog(`${pl.name} removed a VP card (−1)`, pl.color); });
+          break;
+        case 'def-inc':
+          mutatePlayer(id, pl => { pl.defenders++; addLog(`${pl.name} earned Defender of Catan (+1)`, pl.color); });
+          break;
+        case 'def-dec':
+          if (p.defenders > 0) mutatePlayer(id, pl => { pl.defenders--; addLog(`${pl.name} removed Defender of Catan (−1)`, pl.color); });
+          break;
+        case 'bonus-inc':
+          mutatePlayer(id, pl => { pl.bonus++; addLog(`${pl.name} gained bonus VP (+1)`, pl.color); });
+          break;
+        case 'bonus-dec':
+          mutatePlayer(id, pl => { pl.bonus--; addLog(`${pl.name} adjusted bonus VP (−1)`, pl.color); });
+          break;
+        case 'road-inc':
+          mutatePlayer(id, pl => {
+            pl.roads++;
+            addLog(`${pl.name} road length → ${pl.roads}`, pl.color);
+            evaluateExclusiveTrophy('longestRoadId', 'roads', 5, 'Longest Road');
+          });
+          break;
+        case 'road-dec':
+          if (p.roads > 0) mutatePlayer(id, pl => {
+            pl.roads--;
+            addLog(`${pl.name} road length → ${pl.roads}`, pl.color);
+            evaluateExclusiveTrophy('longestRoadId', 'roads', 5, 'Longest Road');
+          });
+          break;
+        case 'knight-inc':
+          mutatePlayer(id, pl => {
+            pl.knights++;
+            addLog(`${pl.name} knights played → ${pl.knights}`, pl.color);
+            evaluateExclusiveTrophy('largestArmyId', 'knights', 3, 'Largest Army');
+          });
+          break;
+        case 'knight-dec':
+          if (p.knights > 0) mutatePlayer(id, pl => {
+            pl.knights--;
+            addLog(`${pl.name} knights played → ${pl.knights}`, pl.color);
+            evaluateExclusiveTrophy('largestArmyId', 'knights', 3, 'Largest Army');
+          });
+          break;
+        case 'harbor-inc':
+          mutatePlayer(id, pl => {
+            pl.harborPts++;
+            addLog(`${pl.name} harbor points → ${pl.harborPts}`, pl.color);
+            evaluateExclusiveTrophy('harbormasterId', 'harborPts', 3, 'Harbormaster');
+          });
+          break;
+        case 'harbor-dec':
+          if (p.harborPts > 0) mutatePlayer(id, pl => {
+            pl.harborPts--;
+            addLog(`${pl.name} harbor points → ${pl.harborPts}`, pl.color);
+            evaluateExclusiveTrophy('harbormasterId', 'harborPts', 3, 'Harbormaster');
+          });
+          break;
+        case 'merchant':
+          setExclusiveTrophy('merchantId', id, 'Merchant', true);
+          break;
+        case 'old-boot':
+          setExclusiveTrophy('oldBootId', id, 'Old Boot', true);
+          break;
+        case 'secret-edit':
+          openSecretModal(id);
+          break;
+      }
+    });
+
+    // Top controls
+    document.getElementById('btnUndo').addEventListener('click', undo);
+    document.getElementById('btnSort').addEventListener('click', () => {
+      state.sortByRank = !state.sortByRank;
+      saveState();
+      render();
+    });
+    document.getElementById('btnToggleSecret').addEventListener('click', () => {
+      state.hideSecretVP = !state.hideSecretVP;
+      saveState();
+      render();
+    });
+    document.getElementById('btnRevealFromBanner').addEventListener('click', () => {
+      state.hideSecretVP = false;
+      saveState();
+      render();
+    });
+    document.getElementById('btnRematch').addEventListener('click', resetScoresOnly);
+
+    // Modals
+    document.getElementById('btnSettings').addEventListener('click', () => {
+      renderSettingsPlayers();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+    ['btnCloseSettings', 'btnDoneSettings'].forEach(id =>
+      document.getElementById(id).addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'))
+    );
+    document.getElementById('settingsModal').addEventListener('click', e => {
+      if (e.target.id === 'settingsModal') e.currentTarget.classList.add('hidden');
+    });
+
+    document.getElementById('btnHistory').addEventListener('click', () => document.getElementById('historyModal').classList.remove('hidden'));
+    document.getElementById('btnCloseHistory').addEventListener('click', () => document.getElementById('historyModal').classList.add('hidden'));
+    document.getElementById('historyModal').addEventListener('click', e => {
+      if (e.target.id === 'historyModal') e.currentTarget.classList.add('hidden');
+    });
+    document.getElementById('btnClearLog').addEventListener('click', () => {
+      state.history = [];
+      saveState();
+      render();
+    });
+
+    // Secret modal
+    document.getElementById('btnCloseSecret').addEventListener('click', closeSecretModal);
+    document.getElementById('btnDoneSecret').addEventListener('click', closeSecretModal);
+    document.getElementById('secretModal').addEventListener('click', e => {
+      if (e.target.id === 'secretModal') closeSecretModal();
+    });
+    document.getElementById('btnSecretPlus').addEventListener('click', () => {
+      if (!activeSecretPlayerId) return;
+      mutatePlayer(activeSecretPlayerId, pl => { pl.vpCards++; addLog('A player updated a private VP card'); });
+    });
+    document.getElementById('btnSecretMinus').addEventListener('click', () => {
+      if (!activeSecretPlayerId) return;
+      const p = getPlayerById(activeSecretPlayerId);
+      if (!p || p.vpCards <= 0) return;
+      mutatePlayer(activeSecretPlayerId, pl => { pl.vpCards--; addLog('A player updated a private VP card'); });
+    });
+
+    // Settings inputs
+    document.querySelectorAll('.scenario-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyScenario(btn.dataset.scenario));
+    });
+    document.getElementById('chkCK').addEventListener('change', e => { state.ckEnabled = e.target.checked; saveState(); render(); });
+    document.getElementById('chkHarbor').addEventListener('change', e => { state.harborEnabled = e.target.checked; saveState(); render(); });
+    document.getElementById('chkBoot').addEventListener('change', e => { state.bootEnabled = e.target.checked; saveState(); render(); });
+    document.getElementById('chkAutoAward').addEventListener('change', e => { state.autoAward = e.target.checked; saveState(); render(); });
+    document.getElementById('chkBonus').addEventListener('change', e => { state.showBonus = e.target.checked; saveState(); render(); });
+    document.getElementById('targetRange').addEventListener('input', e => {
+      state.targetVP = Number(e.target.value);
+      saveState();
+      render();
+    });
+    document.getElementById('btnAddPlayer').addEventListener('click', () => {
+      if (state.players.length >= 6) return;
+      const used = new Set(state.players.map(p => p.color));
+      const freeColor = PIECE_COLORS.find(c => !used.has(c.id)) || PIECE_COLORS[0];
+      const num = state.nextPlayerSeq++;
+      state.players.push(makePlayer(`p${Date.now()}`, `Player ${num}`, freeColor.id));
+      addLog(`Added Player ${num}`, freeColor.id);
+      saveState();
+      render();
+    });
+    document.getElementById('settingsPlayersList').addEventListener('click', e => {
+      const colorBtn = e.target.closest('button[data-pick-color]');
+      if (colorBtn) {
+        const p = getPlayerById(colorBtn.dataset.playerId);
+        if (p) { p.color = colorBtn.dataset.pickColor; saveState(); render(); }
+        return;
+      }
+      const removeBtn = e.target.closest('button[data-remove-id]');
+      if (removeBtn && !removeBtn.disabled && state.players.length > 2) {
+        const id = removeBtn.dataset.removeId;
+        const p = getPlayerById(id);
+        state.players = state.players.filter(pl => pl.id !== id);
+        ['longestRoadId','largestArmyId','harbormasterId','oldBootId','metroTradeId','metroPoliticsId','metroScienceId','merchantId']
+          .forEach(k => { if (state[k] === id) state[k] = null; });
+        if (p) addLog(`Removed ${p.name}`, p.color);
+        saveState();
+        render();
+      }
+    });
+    document.getElementById('settingsPlayersList').addEventListener('input', e => {
+      const input = e.target.closest('input[data-rename-id]');
+      if (!input) return;
+      const p = getPlayerById(input.dataset.renameId);
+      if (p) {
+        p.name = input.value || 'Player';
+        saveState();
+        render(false);
+      }
+    });
+    document.getElementById('btnResetScores').addEventListener('click', () => {
+      resetScoresOnly();
+      document.getElementById('settingsModal').classList.add('hidden');
+    });
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      state = defaultState();
+      saveState();
+      render();
+      document.getElementById('settingsModal').classList.add('hidden');
+      showToast('Reset everything to defaults');
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+          undo();
+        }
+      }
+    });
+
+    // Screen Wake Lock (keeps tablet screen on during game night)
+    const WAKE_LOCK_PREF_KEY = 'catan_companion_keep_awake';
+    let wakeLockSentinel = null;
+    let wakeLockWanted = localStorage.getItem(WAKE_LOCK_PREF_KEY) !== 'false'; // default ON
+    let wakeLockSupported = 'wakeLock' in navigator;
+
+    function updateWakeLockUI() {
+      const btn = document.getElementById('btnWakeLock');
+      const dot = document.getElementById('wakeLockDot');
+      const label = document.getElementById('wakeLockLabel');
+      if (!btn || !dot || !label) return;
+
+      if (!wakeLockSupported) {
+        dot.style.background = 'var(--muted-foreground)';
+        label.textContent = 'No Wake Lock';
+        btn.title = 'Screen Wake Lock is not supported in this browser/webview';
+        btn.style.opacity = '0.6';
+        return;
+      }
+
+      btn.style.opacity = '1';
+      if (wakeLockWanted && wakeLockSentinel) {
+        dot.style.background = 'var(--success)';
+        label.textContent = 'Screen On';
+        btn.title = 'Screen will stay awake (tap to allow sleep)';
+      } else if (wakeLockWanted) {
+        dot.style.background = 'var(--warning)';
+        label.textContent = 'Screen On';
+        btn.title = 'Waiting for tap/HTTPS to activate Wake Lock';
+      } else {
+        dot.style.background = 'var(--muted-foreground)';
+        label.textContent = 'Auto Sleep';
+        btn.title = 'Normal tablet sleep enabled (tap to keep screen on)';
+      }
+    }
+
+    async function requestWakeLock() {
+      if (!wakeLockSupported || !wakeLockWanted || document.visibilityState !== 'visible') {
+        updateWakeLockUI();
+        return;
+      }
+      if (wakeLockSentinel) {
+        updateWakeLockUI();
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+          updateWakeLockUI();
+        });
+      } catch {
+        // Blocked by policy/power-saver or awaiting user gesture
+        wakeLockSentinel = null;
+      }
+      updateWakeLockUI();
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        try { await wakeLockSentinel.release(); } catch {}
+        wakeLockSentinel = null;
+      }
+      updateWakeLockUI();
+    }
+
+    document.getElementById('btnWakeLock').addEventListener('click', async () => {
+      if (!wakeLockSupported) {
+        showToast('Wake Lock not supported on this browser');
+        return;
+      }
+      wakeLockWanted = !wakeLockWanted;
+      try { localStorage.setItem(WAKE_LOCK_PREF_KEY, String(wakeLockWanted)); } catch {}
+      if (wakeLockWanted) {
+        await requestWakeLock();
+        showToast(wakeLockSentinel ? 'Keeping screen awake' : 'Wake Lock blocked by browser');
+      } else {
+        await releaseWakeLock();
+        showToast('Normal screen sleep restored');
+      }
+    });
+
+    // Re-acquire when returning to the tab/app on a tablet
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && wakeLockWanted) {
+        requestWakeLock();
+      }
+    });
+
+    // Retry on first user gesture if initial load request was deferred by browser policy
+    document.addEventListener('pointerdown', () => {
+      if (wakeLockWanted && !wakeLockSentinel && wakeLockSupported) {
+        requestWakeLock();
+      }
+    }, { passive: true });
+
+    render();
+    requestWakeLock();
+
+    // PWA Service Worker & Install Prompt
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('btnInstallPWA');
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.classList.add('hidden');
+      });
+    }
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installBtn) installBtn.classList.add('hidden');
+      showToast('Catan Companion installed!');
+    });
+  </script>
+</body>
+</html>
